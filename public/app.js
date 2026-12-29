@@ -1,0 +1,219 @@
+{
+  const $ = i => document.getElementById(i), O = Overlay, esc = O.esc;
+  const DEMO = document.documentElement.dataset.mode === 'demo';
+  const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+
+  // A control link carries the key in its hash, which browsers never send to the server.
+  const inLink = (/^#k=([0-9a-f]{32})$/.exec(location.hash) || [])[1];
+  if (inLink) { keep('tablo-key', inLink); history.replaceState(null, '', location.pathname); }
+  let key = inLink || load('tablo-key');
+  if (!/^[0-9a-f]{32}$/.test(key || '')) { key = hex(); keep('tablo-key', key); }
+  const slot = 'tablo-' + key.slice(0, 8);
+
+  const squadA = '1 Aziz Rahimov\n2 Jasur Tosh\n4 Bekzod Olimov\n5 Sardor Nazar\n3 Ulug‘bek Qodir\n6 Davron Salim\n8 Otabek Yusuf\n10 Sherzod Karim\n7 Nodir Hamid\n11 Farrux Aliyev\n9 Temur Sobir';
+  const squadB = '1 Rustam Bekov\n2 Anvar Zokir\n4 Ilhom Murod\n5 Shohruh Latif\n3 Kamol Rasul\n6 Bobur Ergash\n8 Jahongir Umar\n10 Doniyor Vali\n7 Sanjar Oybek\n11 Murod Hakim\n9 Eldor Sattor';
+  const fresh = () => O.clean({
+    lang: ui, title: 'Do‘stlik kubogi', third: { name: 'Sherzod Karim', title: 'Lochin sardori' }, tick: { text: 'Keyingi o‘yin: Bo‘ron va Yulduz, yakshanba 18:00' },
+    teams: [{ name: 'Lochin', code: 'LOC', color: '#c8102e', squad: squadA }, { name: 'Sharq', code: 'SHQ', color: '#174ea6', squad: squadB }],
+  });
+  let ui = load('tablo-lang'); if (!I18N[ui]) ui = 'uz';
+  const t = k => I18N[ui][k] ?? k;
+  let skew = 0; const now = () => Date.now() + skew;
+  let S, untouched = false;
+  try { S = O.clean(JSON.parse(load(slot))); if (!S.rev) S = null; } catch { S = null; }
+  if (!S) {
+    untouched = true; S = fresh(); const n = Date.now();
+    S.clock = { on: true, base: 1720000, at: n };
+    S.log = O.clean({ log: [{ id: 1, type: 'goal', team: 0, player: '10 Sherzod Karim', min: "12'" }, { id: 2, type: 'yellow', team: 1, player: '4 Ilhom Murod', min: "21'" }] }).log;
+  }
+
+  /* sync: whole state, highest rev wins */
+  let id = '', busy = false, sent = 0, online = false;
+  const adopt = s => { S = O.clean(s); sent = S.rev; untouched = false; past.length = 0; keep(slot, JSON.stringify(S)); paint(); };
+  async function push() {
+    if (DEMO || !id || busy || S.rev <= sent) return;
+    busy = true; const rev = S.rev;
+    try {
+      const r = await fetch('/api/rooms/' + id, { method: 'PUT', headers: { 'x-key': key }, body: JSON.stringify(S) });
+      if (r.status === 409) adopt((await r.json()).state);
+      else if (r.ok) sent = Math.max(sent, rev);
+      else throw 0;
+      busy = false; push();
+    } catch { busy = false; setTimeout(push, 2000); }
+  }
+  function status(v) { online = v; $('link').textContent = DEMO ? '' : t(v ? 'on' : 'offl'); }
+  function listen() {
+    const es = new EventSource('/api/rooms/' + id);
+    es.onmessage = e => {
+      const d = JSON.parse(e.data); skew = d.now - Date.now(); status(true);
+      if (d.state && (untouched || d.state.rev > S.rev)) return adopt(d.state);
+      if (d.state) sent = Math.max(sent, d.state.rev);
+      else { sent = 0; if (!S.rev) S.rev = 1; }        // new room, or the server restarted
+      push();
+    };
+    es.onerror = () => { status(false); if (es.readyState === 2) setTimeout(listen, 3000); };
+  }
+  async function join() {
+    try {
+      const r = await fetch('/api/id', { headers: { 'x-key': key } }); if (!r.ok) throw 0;
+      id = (await r.json()).id;
+      $('url').value = location.origin + '/o/' + id; $('ctl').value = location.origin + '/#k=' + key; listen();
+    } catch { status(false); setTimeout(join, 3000); }
+  }
+
+  /* changes */
+  const past = []; let lastTag = '';
+  function change(fn, tag) {
+    const before = JSON.stringify(S);
+    fn(S); S = O.clean(S);
+    if (JSON.stringify(S) === before) return;
+    if (!tag || tag !== lastTag) { past.push(before); if (past.length > 40) past.shift(); }
+    lastTag = tag || ''; untouched = false;
+    S.rev++; keep(slot, JSON.stringify(S)); paint(); push();
+  }
+  function undo() {
+    if (!past.length) return;
+    const rev = S.rev; S = JSON.parse(past.pop()); S.rev = rev + 1; S.banner = null; lastTag = '';
+    keep(slot, JSON.stringify(S)); paint(); push();
+  }
+  const stop = s => { s.clock = { on: false, base: O.elapsed(s, now()), at: 0 }; };
+  const play = () => change(s => { if (s.clock.on) stop(s); else if (O.playing(s)) s.clock = { on: true, base: s.clock.base, at: now() }; });
+  const period = p => change(s => {
+    if (p === s.period) return;
+    stop(s); s.period = p; s.added = 0;
+    if (O.playing(s)) s.clock.base = O.start(s);
+  });
+  const add = (e, air) => change(s => {
+    const x = { id: Date.now(), min: O.minute(s, now()), player: '', other: '', ...e };
+    s.log.push(x); if (air) s.banner = { ...x, at: now() };
+  });
+  const drop = i => change(s => { const e = s.log.find(x => x.id === i); s.log = s.log.filter(x => x !== e); if (s.banner?.id === i) s.banner = null; });
+
+  /* interface */
+  let type = 'goal', side = 0, toastT;
+  const toast = m => { $('toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => $('toast').textContent = '', 2600); };
+  const seg = (el, items, cur) => {
+    const h = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === String(cur)}">${esc(l)}</button>`).join('');
+    if (el._h !== h) { const f = el.contains(document.activeElement) && document.activeElement.dataset.v; el.innerHTML = el._h = h; if (f != null && f !== false) el.querySelector(`[data-v="${f}"]`)?.focus(); }
+  };
+  const path = (o, p) => p.split('.').reduce((a, k) => a[k], o);
+  const put = (el, v) => { if (el === document.activeElement && el.type !== 'checkbox' && el.tagName !== 'SELECT') return; if (el.type === 'checkbox') el.checked = v; else if (el.value !== String(v)) el.value = v; };
+
+  $('score').innerHTML = [0, 1].map(i => `<div class="side"><b></b><output></output><div><button data-a="minus" data-t="${i}" aria-label="-1">−</button><button class="main" data-a="goal" data-t="${i}"></button><button data-a="plus" data-t="${i}" aria-label="+1">+</button></div></div>`).join('');
+  $('teams').innerHTML = [0, 1].map(i => `<div class="team"><label><span data-i="name"></span><input id="n${i}" maxlength="40" data-b="teams.${i}.name"></label>
+    <div class="c"><label><span data-i="code"></span><input id="c${i}" maxlength="5" data-b="teams.${i}.code"></label><label><span data-i="color"></span><input id="k${i}" type="color" data-b="teams.${i}.color"></label><label><span data-i="logo"></span><input id="l${i}" type="file" accept="image/png,image/jpeg,image/webp" data-logo="${i}"></label></div>
+    <button type="button" id="x${i}" data-nologo="${i}" data-i="nologo"></button>
+    <label><span data-i="squad"></span><textarea id="s${i}" maxlength="1200" data-b="teams.${i}.squad"></textarea></label></div>`).join('');
+  $('pens').innerHTML = [0, 1].map(i => `<div class="pen"><b></b><span></span><button data-p="1" data-t="${i}" data-i="hit"></button><button data-p="0" data-t="${i}" data-i="miss"></button><button data-p="x" data-t="${i}" data-i="back"></button></div>`).join('');
+
+  function words() {
+    document.documentElement.lang = ui;
+    for (const e of document.querySelectorAll('[data-i]')) e.textContent = t(e.dataset.i);
+    for (const e of document.querySelectorAll('[data-lang]')) e.setAttribute('aria-pressed', e.dataset.lang === ui);
+    $('reset').textContent = t('reset'); status(online); $('log')._h = null; paint();
+  }
+  function paint() {
+    [...$('score').children].forEach((el, i) => {
+      const m = S.teams[i], n = parseInt(m.color.slice(1), 16), light = (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 150;
+      el.style.setProperty('--c', m.color); el.style.setProperty('--t', light ? '#10131a' : '#fff');
+      el.children[0].textContent = m.name; el.children[1].textContent = O.score(S, i); el.querySelector('[data-a=goal]').textContent = t('goal');
+      $('x' + i).hidden = !m.logo;
+      const p = $('pens').children[i]; p.children[0].textContent = m.code; p.children[1].textContent = S.pens[i].map(x => x ? '●' : '×').join('');
+    });
+    $('play').textContent = t(S.clock.on ? 'pause' : 'play'); $('play').disabled = !O.playing(S); $('undo').disabled = !past.length;
+    seg($('period'), ['H1', 'HT', 'H2', 'E1', 'E2', 'PEN', 'FT'].map(p => [p, t(p)]), S.period);
+    seg($('evtype'), ['goal', 'yellow', 'red', 'sub'].map(p => [p, t(p)]), type);
+    seg($('evteam'), S.teams.map((m, i) => [String(i), m.name || m.code || String(i + 1)]), side);
+    seg($('full'), [['', t('none')], ['board', t('board')], ...S.teams.map((m, i) => ['line' + i, `${t('line')}: ${m.code}`])], S.full);
+    $('pl1').textContent = t(type === 'sub' ? 'in' : 'player'); $('othbox').hidden = type !== 'sub';
+    $('squad').innerHTML = S.teams[side].squad.split('\n').filter(x => x.trim()).map(x => `<option value="${esc(x.trim())}">`).join('');
+    for (const el of document.querySelectorAll('[data-b]')) put(el, path(S, el.dataset.b));
+    const sig = ui + S.log.map(e => e.id + e.type + e.team) + S.teams.map(m => m.code), log = $('log');
+    if (log._h !== sig) {
+      log._h = sig;
+      log.innerHTML = S.log.length ? S.log.slice().reverse().map(e => `<div class="ev"><span>${esc(e.min)}</span><i class="${e.type}" title="${esc(t(e.type))}"></i><b>${esc(S.teams[e.team].code)}</b><input data-ev="${e.id}" id="e${e.id}" maxlength="50" aria-label="${esc(t('player'))}"><button data-del="${e.id}" aria-label="${esc(t('del'))}">×</button></div>`).join('') : `<p>${esc(t('nolog'))}</p>`;
+    }
+    for (const el of log.querySelectorAll('[data-ev]')) put(el, S.log.find(e => e.id === +el.dataset.ev).player);
+    tick();
+  }
+  const view = O.mount($('view'));
+  function tick() {
+    view.draw(S, now()); const c = O.clock(S, now()), v = c.main + (c.extra ? ' ' + c.extra : '');
+    if ($('time').textContent !== v) $('time').textContent = v;
+  }
+
+  document.addEventListener('input', e => {
+    const el = e.target, b = el.dataset.b;
+    if (b) {
+      const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseInt(el.value, 10) : el.value;
+      if (el.type === 'number' && !Number.isFinite(v)) return;
+      const p = b.split('.'), k = p.pop();
+      change(s => { (p.length ? path(s, p.join('.')) : s)[k] = v; }, el.type === 'checkbox' ? '' : b);
+    } else if (el.dataset.ev) change(s => { const x = s.log.find(q => q.id === +el.dataset.ev); x.player = el.value; if (s.banner?.id === x.id) s.banner.player = el.value; }, 'ev' + el.dataset.ev);
+  });
+  document.addEventListener('change', async e => {
+    const i = e.target.dataset.logo; if (i == null || !e.target.files[0]) return;
+    const url = URL.createObjectURL(e.target.files[0]);
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const k = Math.min(1, 240 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/png'); change(s => { s.teams[i].logo = d; });
+    } catch { toast(t('badimg')); }
+    URL.revokeObjectURL(url); e.target.value = '';
+  });
+  let sure = 0;
+  const copy = async i => { try { await navigator.clipboard.writeText($(i).value); toast(t('copied')); } catch { $(i).focus(); $(i).select(); toast(t('nocopy')); } };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, box = b.parentElement.id, i = +d.t;
+    if (d.lang) { ui = d.lang; keep('tablo-lang', ui); change(s => { s.lang = ui; }); words(); }
+    else if (d.a === 'goal') add({ type: 'goal', team: i }, true);
+    else if (d.a === 'plus') add({ type: 'goal', team: i }, false);
+    else if (d.a === 'minus') { const g = S.log.filter(x => x.type === 'goal' && x.team === i).pop(); if (g) drop(g.id); }
+    else if (box === 'period') period(d.v);
+    else if (box === 'evtype') { type = d.v; paint(); }
+    else if (box === 'evteam') { side = +d.v; paint(); }
+    else if (box === 'full') change(s => { s.full = d.v; });
+    else if (d.p) change(s => { if (d.p === 'x') s.pens[i].pop(); else { s.pens[i].push(+d.p); if (s.period !== 'PEN') { stop(s); s.period = 'PEN'; } } });
+    else if (d.del) drop(+d.del);
+    else if (d.nologo) change(s => { s.teams[d.nologo].logo = ''; });
+    else if (b.id === 'play') play();
+    else if (b.id === 'undo') undo();
+    else if (b.id === 'copy') copy('url');
+    else if (b.id === 'copy2') copy('ctl');
+    else if (b.id === 'dotime') {
+      const m = /^(\d{1,3})(?::([0-5]?\d))?$/.exec($('settime').value.trim());
+      if (!m) return toast(t('badtime'));
+      change(s => { s.clock = { on: s.clock.on, base: (+m[1] * 60 + +(m[2] || 0)) * 1000, at: s.clock.on ? now() : 0 }; }); $('settime').value = '';
+    } else if (b.id === 'reset') {
+      if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = t('sure'); setTimeout(() => b.textContent = t('reset'), 4000); return; }
+      sure = 0; b.textContent = t('reset');   // teams and look stay, the match itself is cleared
+      change(s => { s.log = []; s.pens = [[], []]; s.banner = null; s.period = 'H1'; s.added = 0; s.full = ''; s.clock = { on: false, base: 0, at: 0 }; });
+      scrollTo(0, 0);
+    }
+  });
+  $('evform').addEventListener('submit', e => { e.preventDefault(); add({ type, team: side, player: $('player').value.trim(), other: type === 'sub' ? $('other').value.trim() : '' }, true); $('player').value = $('other').value = ''; });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); play(); }
+    else if (e.key === '1' || e.key === '2') add({ type: 'goal', team: e.key - 1 }, true);
+    else if (e.code === 'KeyZ') undo();
+  });
+
+  /* stadium behind the preview */
+  const man = (x, y, k, shirt, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -k : k} ${k})"><ellipse cx="26" cy="2" rx="40" ry="6" fill="#0a4a2b" opacity=".6"/><path d="M-4-52 -16-24 -30-4M6-52 22-28 16 0" stroke="#e9b48c" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20-18-30-4M19-16 16 0" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M-12-66 14-66 18-42 4-44-14-40Z" fill="#f4f6f4"/><path d="M-12-106Q2-114 16-106L15-62-13-62Z" fill="${shirt}"/><path d="M6-111 16-106 15-62 4-62Z" fill="#0003"/><path d="M-10-100-30-82-22-64M14-100 34-86 44-98" stroke="${shirt}" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="4" cy="-124" r="12" fill="#e9b48c"/><path d="M-9-124Q-8-139 6-138 17-136 16-126 6-132-9-124Z" fill="#2b1b12"/></g>`;
+  let crowd = ''; const cols = ['#c8102e', '#f4f6f4', '#174ea6', '#ffd400', '#2c3b52', '#e08a5b'];
+  for (let r = 0; r < 9; r++) for (let x = 0; x < 80; x++) { const q = (x * 7 + r * 13 + x * r) % 11; if (q < 9) crowd += `<circle cx="${x * 20 + (r % 2) * 10}" cy="${150 + r * 22}" r="7" fill="${cols[q % 6]}" opacity="${.45 + r * .05}"/>`; }
+  const stripes = Array.from({ length: 10 }, (_, i) => i % 2 ? '' : `<path d="M${i * 160 + (i * 160 - 800) * .0} 385H${i * 160 + 160}L${800 + (i * 160 + 160 - 800) * 2.4} 900H${800 + (i * 160 - 800) * 2.4}Z" fill="#2a9a58"/>`).join('');
+  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#7fc4ea"/><stop offset="1" stop-color="#d9effa"/></linearGradient></defs><rect width="1600" height="200" fill="url(#g1)"/><path d="M0 40 1600 90V150H0Z" fill="#e8edf0"/><path d="M0 62 1600 108V150H0Z" fill="#9aa9b3"/><rect y="135" width="1600" height="215" fill="#33465a"/>${crowd}<rect y="340" width="1600" height="46" fill="#10131a"/>${Array.from({ length: 5 }, (_, i) => `<rect x="${i * 320 + 4}" y="344" width="312" height="38" fill="${['#ffd400', '#f4f6f4', '#c8102e'][i % 3]}"/>`).join('')}<rect y="385" width="1600" height="515" fill="#228a4c"/>${stripes}
+  <g stroke="#f4f6f4" stroke-width="6" fill="none"><path d="M0 420H1600M800 420V900"/><ellipse cx="800" cy="650" rx="330" ry="120"/></g><ellipse cx="800" cy="650" rx="12" ry="5" fill="#f4f6f4"/>
+  ${man(1180, 500, .8, '#174ea6', 1)}${man(330, 540, .9, '#c8102e')}${man(690, 690, 1.45, '#c8102e')}${man(1000, 740, 1.6, '#174ea6', 1)}${man(1390, 700, 1.4, '#c8102e', 1)}
+  <ellipse cx="800" cy="724" rx="22" ry="5" fill="#0a4a2b" opacity=".6"/><circle cx="790" cy="708" r="15" fill="#fff"/><path d="M784 702l7-4 7 5-3 8h-8Z" fill="#10131a"/>`;
+
+  if (DEMO) { $('linkbox').hidden = true; $('demo').hidden = false; } else join();
+  words(); setInterval(tick, 100);
+}
