@@ -95,7 +95,7 @@
   let type = 'goal', side = 0, toastT;
   const toast = m => { $('toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => $('toast').textContent = '', 2600); };
   const seg = (el, items, cur) => {
-    const h = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === String(cur)}">${esc(l)}</button>`).join('');
+    const h = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === String(cur)}">${el.id === 'style' ? `<i class="sw ${v}"></i>` : ''}${esc(l)}</button>`).join('');
     if (el._h !== h) { const f = el.contains(document.activeElement) && document.activeElement.dataset.v; el.innerHTML = el._h = h; if (f != null && f !== false) el.querySelector(`[data-v="${f}"]`)?.focus(); }
   };
   const path = (o, p) => p.split('.').reduce((a, k) => a[k], o);
@@ -127,6 +127,8 @@
     seg($('evtype'), ['goal', 'yellow', 'red', 'sub'].map(p => [p, t(p)]), type);
     seg($('evteam'), S.teams.map((m, i) => [String(i), m.name || m.code || String(i + 1)]), side);
     seg($('full'), [['', t('none')], ['board', t('board')], ...S.teams.map((m, i) => ['line' + i, `${t('line')}: ${m.code}`])], S.full);
+    seg($('style'), ['esp', 'eng', 'classic', 'block', 'line'].map(p => [p, t('s_' + p)]), S.style);
+    seg($('pos'), ['left', 'center', 'right'].map(p => [p, t(p)]), S.pos);
     $('pl1').textContent = t(type === 'sub' ? 'in' : 'player'); $('othbox').hidden = type !== 'sub';
     $('squad').innerHTML = S.teams[side].squad.split('\n').filter(x => x.trim()).map(x => `<option value="${esc(x.trim())}">`).join('');
     for (const el of document.querySelectorAll('[data-b]')) put(el, path(S, el.dataset.b));
@@ -177,6 +179,7 @@
     else if (box === 'period') period(d.v);
     else if (box === 'evtype') { type = d.v; paint(); }
     else if (box === 'evteam') { side = +d.v; paint(); }
+    else if (box === 'style' || box === 'pos') change(s => { s[box] = d.v; });
     else if (box === 'full') change(s => { s.full = d.v; });
     else if (d.p) change(s => { if (d.p === 'x') s.pens[i].pop(); else { s.pens[i].push(+d.p); if (s.period !== 'PEN') { stop(s); s.period = 'PEN'; } } });
     else if (d.del) drop(+d.del);
@@ -208,8 +211,8 @@
   const man = (x, y, k, shirt, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -k : k} ${k})"><ellipse cx="26" cy="2" rx="40" ry="6" fill="#0a4a2b" opacity=".6"/><path d="M-4-52 -16-24 -30-4M6-52 22-28 16 0" stroke="#e9b48c" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20-18-30-4M19-16 16 0" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M-12-66 14-66 18-42 4-44-14-40Z" fill="#f4f6f4"/><path d="M-12-106Q2-114 16-106L15-62-13-62Z" fill="${shirt}"/><path d="M6-111 16-106 15-62 4-62Z" fill="#0003"/><path d="M-10-100-30-82-22-64M14-100 34-86 44-98" stroke="${shirt}" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="4" cy="-124" r="12" fill="#e9b48c"/><path d="M-9-124Q-8-139 6-138 17-136 16-126 6-132-9-124Z" fill="#2b1b12"/></g>`;
   let crowd = ''; const cols = ['#c8102e', '#f4f6f4', '#174ea6', '#ffd400', '#2c3b52', '#e08a5b'];
   for (let r = 0; r < 9; r++) for (let x = 0; x < 80; x++) { const q = (x * 7 + r * 13 + x * r) % 11; if (q < 9) crowd += `<circle cx="${x * 20 + (r % 2) * 10}" cy="${150 + r * 22}" r="7" fill="${cols[q % 6]}" opacity="${.45 + r * .05}"/>`; }
-  const stripes = Array.from({ length: 10 }, (_, i) => i % 2 ? '' : `<path d="M${i * 160 + (i * 160 - 800) * .0} 385H${i * 160 + 160}L${800 + (i * 160 + 160 - 800) * 2.4} 900H${800 + (i * 160 - 800) * 2.4}Z" fill="#2a9a58"/>`).join('');
-  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#7fc4ea"/><stop offset="1" stop-color="#d9effa"/></linearGradient></defs><rect width="1600" height="200" fill="url(#g1)"/><path d="M0 40 1600 90V150H0Z" fill="#e8edf0"/><path d="M0 62 1600 108V150H0Z" fill="#9aa9b3"/><rect y="135" width="1600" height="215" fill="#33465a"/>${crowd}<rect y="340" width="1600" height="46" fill="#10131a"/>${Array.from({ length: 5 }, (_, i) => `<rect x="${i * 320 + 4}" y="344" width="312" height="38" fill="${['#ffd400', '#f4f6f4', '#c8102e'][i % 3]}"/>`).join('')}<rect y="385" width="1600" height="515" fill="#228a4c"/>${stripes}
+  const stripes = Array.from({ length: 10 }, (_, i) => i % 2 ? '' : `<path d="M${i * 160 + (i * 160 - 800) * .0} 385H${i * 160 + 160}L${800 + (i * 160 + 160 - 800) * 2.4} 900H${800 + (i * 160 - 800) * 2.4}Z" fill="#218a50"/>`).join('');
+  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#12041a"/><stop offset="1" stop-color="#5b1c55"/></linearGradient></defs><rect width="1600" height="200" fill="url(#g1)"/><path d="M0 40 1600 90V150H0Z" fill="#3a1842"/><path d="M0 62 1600 108V150H0Z" fill="#250c2d"/><rect y="135" width="1600" height="215" fill="#2a1033"/>${crowd}${[180, 620, 1060, 1480].map(x => `<path d="M${x - 70} 78h140l420 560h-980Z" fill="#fff" opacity=".05"/><rect x="${x - 62}" y="62" width="124" height="22" rx="4" fill="#fff"/>`).join('')}<rect y="340" width="1600" height="46" fill="#10131a"/>${Array.from({ length: 5 }, (_, i) => `<rect x="${i * 320 + 4}" y="344" width="312" height="38" fill="${['#ff4b44', '#fff', '#2b0a33'][i % 3]}"/>`).join('')}<rect y="385" width="1600" height="515" fill="#1b7a45"/>${stripes}
   <g stroke="#f4f6f4" stroke-width="6" fill="none"><path d="M0 420H1600M800 420V900"/><ellipse cx="800" cy="650" rx="330" ry="120"/></g><ellipse cx="800" cy="650" rx="12" ry="5" fill="#f4f6f4"/>
   ${man(1180, 500, .8, '#174ea6', 1)}${man(330, 540, .9, '#c8102e')}${man(690, 690, 1.45, '#c8102e')}${man(1000, 740, 1.6, '#174ea6', 1)}${man(1390, 700, 1.4, '#c8102e', 1)}
   <ellipse cx="800" cy="724" rx="22" ry="5" fill="#0a4a2b" opacity=".6"/><circle cx="790" cy="708" r="15" fill="#fff"/><path d="M784 702l7-4 7 5-3 8h-8Z" fill="#10131a"/>`;
