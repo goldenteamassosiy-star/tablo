@@ -3,8 +3,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-bottom:140px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Geologica,system-ui,sans-serif;overflow-x:clip;position:relative}
-.sky{position:absolute;inset:0 0 auto;height:min(1000px,100vw);overflow:hidden;z-index:-1;-webkit-mask:linear-gradient(#000 50%,#0000);mask:linear-gradient(#000 50%,#0000)}
-.sky::before{content:"";position:absolute;inset:-80px;background:url(stadium.webp) 50%/cover;filter:blur(46px) saturate(1.25)}.sky::after{content:"";position:absolute;inset:0;background:light-dark(#ffffffa8,#0c130ea8)}
+.sky{position:absolute;inset:0 0 auto;height:min(1000px,100vw);z-index:-1;background:linear-gradient(light-dark(#b9dcf2,#123a22),#0000)}
 header{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;padding:16px var(--gut)}
 .brand{font-size:32px;font-weight:900;line-height:1;letter-spacing:-.05em;color:inherit;text-decoration:none;display:flex;align-items:flex-end}
 .brand i{width:11px;height:11px;border-radius:50%;background:var(--lime);border:2px solid currentColor;margin:0 0 3px 3px}
