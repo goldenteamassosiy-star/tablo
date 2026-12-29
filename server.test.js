@@ -17,6 +17,8 @@ test('rooms: only the key holder writes, viewers get live updates', async () => 
     assert.equal((await put(key, 'nope')).status, 400);
     assert.equal((await put(key, JSON.stringify({ rev: 2, x: 'a'.repeat(700000) }))).status, 413);
     assert.equal((await fetch(base + '/o/' + id)).status, 200);
+    const part = await fetch(base + '/app.js', { headers: { range: 'bytes=0-9' } });
+    assert.equal(part.status, 206); assert.equal((await part.text()).length, 10);
     for (const p of ['/server.js', '/..%2fserver.js', '/constructor']) assert.equal((await fetch(base + p)).status, 404);
   } finally { ac.abort(); server.closeAllConnections(); server.close(); }
 });

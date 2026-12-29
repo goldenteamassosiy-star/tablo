@@ -21,3 +21,15 @@ Doimiy ishlaydigan Node.js yoki Docker hosting kerak (Render, Railway, VPS). Sta
 - Har bir foydalanuvchiga maxfiy kalit yaratiladi. Efir havolasi (`/o/...`) faqat ko'rsatadi, boshqaruv havolasi (`/#k=...`) o'zgartirish huquqini beradi.
 - O'yin holati server xotirasida va boshqaruvchining brauzerida saqlanadi. Server qayta ishga tushsa, ochiq turgan boshqaruv sahifasi holatni tiklaydi.
 - OBS: Sources, +, Browser, efir havolasi, 1920 x 1080.
+
+## Ochiq manbalar
+
+| Nima | Litsenziya |
+|---|---|
+| [anime.js](https://animejs.com) (harakatlar) | MIT |
+| [canvas-confetti](https://github.com/catdad/canvas-confetti) | ISC |
+| [Geologica](https://github.com/monokromskriftforlag/geologisk) shrifti | OFL 1.1 |
+| [MakeHuman](https://github.com/makehumancommunity/makehuman) odam modeli | CC0 |
+| [Blender](https://www.blender.org) (stadion, gol va to'p renderlari) | GPL, renderlar erkin |
+
+3D sahna kodi `art/` papkasida. Matnlari `licenses/` da. Fayl yo'llari render qilingan muhitga moslangan.

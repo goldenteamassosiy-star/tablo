@@ -88,6 +88,7 @@
   const add = (e, air) => change(s => {
     const x = { id: Date.now(), min: O.minute(s, now()), player: '', other: '', ...e };
     s.log.push(x); if (air) s.banner = { ...x, at: now() };
+    if (air && e.type === 'goal') celebrate(e.team);
   });
   const drop = i => change(s => { const e = s.log.find(x => x.id === i); s.log = s.log.filter(x => x !== e); if (s.banner?.id === i) s.banner = null; });
 
@@ -95,13 +96,13 @@
   let type = 'goal', side = 0, toastT;
   const toast = m => { $('toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => $('toast').textContent = '', 2600); };
   const seg = (el, items, cur) => {
-    const h = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === String(cur)}">${el.id === 'style' ? `<i class="sw ${v}"></i>` : ''}${esc(l)}</button>`).join('');
+    const h = items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === String(cur)}">${el.id === 'style' ? `<i class="sw ${v}"><s></s><u></u><s></s></i>` : ''}${esc(l)}</button>`).join('');
     if (el._h !== h) { const f = el.contains(document.activeElement) && document.activeElement.dataset.v; el.innerHTML = el._h = h; if (f != null && f !== false) el.querySelector(`[data-v="${f}"]`)?.focus(); }
   };
   const path = (o, p) => p.split('.').reduce((a, k) => a[k], o);
   const put = (el, v) => { if (el === document.activeElement && el.type !== 'checkbox' && el.tagName !== 'SELECT') return; if (el.type === 'checkbox') el.checked = v; else if (el.value !== String(v)) el.value = v; };
 
-  $('score').innerHTML = [0, 1].map(i => `<div class="side"><b></b><output></output><div><button data-a="minus" data-t="${i}" aria-label="-1">−</button><button class="main" data-a="goal" data-t="${i}"></button><button data-a="plus" data-t="${i}" aria-label="+1">+</button></div></div>`).join('');
+  $('score').innerHTML = [0, 1].map(i => `<div class="side"><b></b><output></output><div><button data-a="minus" data-t="${i}" aria-label="-1">−</button><button data-a="plus" data-t="${i}" aria-label="+1">+</button><button class="main" data-a="goal" data-t="${i}"></button></div></div>`).join('');
   $('teams').innerHTML = [0, 1].map(i => `<div class="team"><label><span data-i="name"></span><input id="n${i}" maxlength="40" data-b="teams.${i}.name"></label>
     <div class="c"><label><span data-i="code"></span><input id="c${i}" maxlength="5" data-b="teams.${i}.code"></label><label><span data-i="color"></span><input id="k${i}" type="color" data-b="teams.${i}.color"></label><label><span data-i="logo"></span><input id="l${i}" type="file" accept="image/png,image/jpeg,image/webp" data-logo="${i}"></label></div>
     <button type="button" id="x${i}" data-nologo="${i}" data-i="nologo"></button>
@@ -118,7 +119,7 @@
     [...$('score').children].forEach((el, i) => {
       const m = S.teams[i], n = parseInt(m.color.slice(1), 16), light = (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 150;
       el.style.setProperty('--c', m.color); el.style.setProperty('--t', light ? '#10131a' : '#fff');
-      el.children[0].textContent = m.name; el.children[1].textContent = O.score(S, i); el.querySelector('[data-a=goal]').textContent = t('goal');
+      el.children[0].textContent = m.name; const sc = String(O.score(S, i)), out = el.children[1]; if (out.textContent !== sc) { if (out.textContent && window.anime && !matchMedia('(prefers-reduced-motion: reduce)').matches) anime.animate(out, { y: ['60%', '0%'], opacity: [0, 1], duration: 700, ease: 'outElastic(1,.6)', onComplete: a => a.revert() }); out.textContent = sc; } el.querySelector('[data-a=goal]').textContent = t('goal');
       $('x' + i).hidden = !m.logo;
       const p = $('pens').children[i]; p.children[0].textContent = m.code; p.children[1].textContent = S.pens[i].map(x => x ? '●' : '×').join('');
     });
@@ -127,7 +128,7 @@
     seg($('evtype'), ['goal', 'yellow', 'red', 'sub'].map(p => [p, t(p)]), type);
     seg($('evteam'), S.teams.map((m, i) => [String(i), m.name || m.code || String(i + 1)]), side);
     seg($('full'), [['', t('none')], ['board', t('board')], ...S.teams.map((m, i) => ['line' + i, `${t('line')}: ${m.code}`])], S.full);
-    seg($('style'), ['esp', 'eng', 'classic', 'block', 'line'].map(p => [p, t('s_' + p)]), S.style);
+    seg($('style'), ['nova', 'esp', 'eng', 'classic', 'block', 'line'].map(p => [p, t('s_' + p)]), S.style);
     seg($('pos'), ['left', 'center', 'right'].map(p => [p, t(p)]), S.pos);
     $('pl1').textContent = t(type === 'sub' ? 'in' : 'player'); $('othbox').hidden = type !== 'sub';
     $('squad').innerHTML = S.teams[side].squad.split('\n').filter(x => x.trim()).map(x => `<option value="${esc(x.trim())}">`).join('');
@@ -172,7 +173,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, box = b.parentElement.id, i = +d.t;
-    if (d.lang) { ui = d.lang; keep('tablo-lang', ui); change(s => { s.lang = ui; }); words(); }
+    if (d.lang) { ui = d.lang; keep('tablo-lang', ui); const go = () => { change(s => { s.lang = ui; }); words(); }; if (document.startViewTransition) document.startViewTransition(go); else go(); }
     else if (d.a === 'goal') add({ type: 'goal', team: i }, true);
     else if (d.a === 'plus') add({ type: 'goal', team: i }, false);
     else if (d.a === 'minus') { const g = S.log.filter(x => x.type === 'goal' && x.team === i).pop(); if (g) drop(g.id); }
@@ -207,15 +208,37 @@
     else if (e.code === 'KeyZ') undo();
   });
 
-  /* stadium behind the preview */
-  const man = (x, y, k, shirt, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -k : k} ${k})"><ellipse cx="26" cy="2" rx="40" ry="6" fill="#0a4a2b" opacity=".6"/><path d="M-4-52 -16-24 -30-4M6-52 22-28 16 0" stroke="#e9b48c" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20-18-30-4M19-16 16 0" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M-12-66 14-66 18-42 4-44-14-40Z" fill="#f4f6f4"/><path d="M-12-106Q2-114 16-106L15-62-13-62Z" fill="${shirt}"/><path d="M6-111 16-106 15-62 4-62Z" fill="#0003"/><path d="M-10-100-30-82-22-64M14-100 34-86 44-98" stroke="${shirt}" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="4" cy="-124" r="12" fill="#e9b48c"/><path d="M-9-124Q-8-139 6-138 17-136 16-126 6-132-9-124Z" fill="#2b1b12"/></g>`;
-  let crowd = ''; const cols = ['#c8102e', '#f4f6f4', '#174ea6', '#ffd400', '#2c3b52', '#e08a5b'];
-  for (let r = 0; r < 9; r++) for (let x = 0; x < 80; x++) { const q = (x * 7 + r * 13 + x * r) % 11; if (q < 9) crowd += `<circle cx="${x * 20 + (r % 2) * 10}" cy="${150 + r * 22}" r="7" fill="${cols[q % 6]}" opacity="${.45 + r * .05}"/>`; }
-  const stripes = Array.from({ length: 10 }, (_, i) => i % 2 ? '' : `<path d="M${i * 160 + (i * 160 - 800) * .0} 385H${i * 160 + 160}L${800 + (i * 160 + 160 - 800) * 2.4} 900H${800 + (i * 160 - 800) * 2.4}Z" fill="#218a50"/>`).join('');
-  $('scene').innerHTML = `<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#12041a"/><stop offset="1" stop-color="#5b1c55"/></linearGradient></defs><rect width="1600" height="200" fill="url(#g1)"/><path d="M0 40 1600 90V150H0Z" fill="#3a1842"/><path d="M0 62 1600 108V150H0Z" fill="#250c2d"/><rect y="135" width="1600" height="215" fill="#2a1033"/>${crowd}${[180, 620, 1060, 1480].map(x => `<path d="M${x - 70} 78h140l420 560h-980Z" fill="#fff" opacity=".05"/><rect x="${x - 62}" y="62" width="124" height="22" rx="4" fill="#fff"/>`).join('')}<rect y="340" width="1600" height="46" fill="#10131a"/>${Array.from({ length: 5 }, (_, i) => `<rect x="${i * 320 + 4}" y="344" width="312" height="38" fill="${['#ff4b44', '#fff', '#2b0a33'][i % 3]}"/>`).join('')}<rect y="385" width="1600" height="515" fill="#1b7a45"/>${stripes}
-  <g stroke="#f4f6f4" stroke-width="6" fill="none"><path d="M0 420H1600M800 420V900"/><ellipse cx="800" cy="650" rx="330" ry="120"/></g><ellipse cx="800" cy="650" rx="12" ry="5" fill="#f4f6f4"/>
-  ${man(1180, 500, .8, '#174ea6', 1)}${man(330, 540, .9, '#c8102e')}${man(690, 690, 1.45, '#c8102e')}${man(1000, 740, 1.6, '#174ea6', 1)}${man(1390, 700, 1.4, '#c8102e', 1)}
-  <ellipse cx="800" cy="724" rx="22" ry="5" fill="#0a4a2b" opacity=".6"/><circle cx="790" cy="708" r="15" fill="#fff"/><path d="M784 702l7-4 7 5-3 8h-8Z" fill="#10131a"/>`;
+  /* motion: every effect here is decoration and is skipped for reduced motion */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, A = window.anime;
+  let cutT;
+  function celebrate(i) {
+    const cut = $('cut'); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
+    clearTimeout(cutT); cutT = setTimeout(() => cut.classList.remove('on'), 4200);
+    if (calm || !window.confetti) return;
+    const r = $('view').getBoundingClientRect(), y = Math.min(.95, Math.max(.1, r.bottom / innerHeight)), colors = [S.teams[i].color, '#ffffff', '#d6ff3d'];
+    for (const [x, angle] of [[r.left / innerWidth, 60], [r.right / innerWidth, 120]]) confetti({ particleCount: 70, spread: 60, startVelocity: 48, angle, origin: { x, y }, colors, disableForReducedMotion: true });
+  }
+  const film = $('film');
+  if (!calm && !navigator.connection?.saveData) { film.src = 'stadium.mp4'; film.play().catch(() => {}); film.addEventListener('playing', () => film.classList.add('on'), { once: true }); }
+  if (A && !calm) {
+    A.animate('header, .head, .screen, .dock', { opacity: [0, 1], y: [40, 0], delay: A.stagger(90), duration: 900, ease: 'out(4)', onComplete: a => a.revert() });
+    document.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) A.animate(b, { scale: [.92, 1], duration: 600, ease: 'outElastic(1,.5)', onComplete: a => a.revert() }); });
+  }
+
+  /* the ball: 40 rendered frames, turned by dragging, scrolling, or on its own */
+  const N = 40, cv = $('ball'), g = cv.getContext('2d'), shots = []; let f = 0, v = .12, held = null, seen = false, wasY = scrollY, drawn = -1;
+  const ballIO = new IntersectionObserver(es => { seen = es[0].isIntersecting; if (seen && !shots.length) { for (let i = 0; i < N; i++) { const m = new Image(); m.src = `ball-${String(i).padStart(2, '0')}.webp`; shots.push(m); } } if (seen) requestAnimationFrame(roll); }, { rootMargin: '300px' });
+  ballIO.observe(cv);
+  function roll() {
+    if (!seen) return;
+    if (held === null) { const y = scrollY; v += (y - wasY) * .004; wasY = y; v += ((calm ? 0 : .12) - v) * .04; f += v; }
+    const k = ((Math.round(f) % N) + N) % N, m = shots[k];
+    if (k !== drawn && m?.complete && m.naturalWidth) { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(m, 0, 0, cv.width, cv.height); drawn = k; }
+    requestAnimationFrame(roll);
+  }
+  cv.addEventListener('pointerdown', e => { held = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (held !== null) { v = (e.clientX - held) * .09; f += v; held = e.clientX; } });
+  for (const x of ['pointerup', 'pointercancel']) cv.addEventListener(x, () => { held = null; wasY = scrollY; });
 
   if (DEMO) { $('linkbox').hidden = true; $('demo').hidden = false; } else join();
   words(); setInterval(tick, 100);

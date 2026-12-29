@@ -1,43 +1,36 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8"><title>Tablo futbol overlay</title>
-<meta name="claude:search" content="Football live-stream overlay maker and scoreboard controller. A person sets two teams, runs the match clock, adds goals, cards and substitutions and sees the broadcast graphics over a night stadium picture, in five styles, two of them modelled on Spanish and English league broadcasts. Works in Uzbek, Russian and English. Similar to a scorebug or OBS scoreboard tool.">
+<meta name="claude:search" content="Football live-stream overlay maker and scoreboard controller. A person sets two teams, runs the match clock, adds goals, cards and substitutions and sees the broadcast graphics over a realistic daylight stadium film, with a goal replay cut and confetti. White page, lime accents, floating score dock, six graphic styles. Uzbek, Russian and English. Similar to a scorebug or OBS scoreboard tool.">
 <meta name="description" content="Futbol efiri uchun bepul onlayn tablo: hisob, vaqt, gol, kartochka, tarkib. OBS va vMix uchun.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="overlay.css"><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><a href="#top" class="brand"><i></i>Tablo</a><div id="langs"><button data-lang="uz">O‘zbek</button><button data-lang="ru">Русский</button><button data-lang="en">English</button></div></header>
+<div class="sky" aria-hidden="true"></div>
+<header><a href="#top" class="brand">tablo<i></i></a><div id="langs"><button data-lang="uz">O‘zbek</button><button data-lang="ru">Русский</button><button data-lang="en">English</button></div></header>
 <main id="top">
 <section class="live">
   <div class="head"><h1 data-i="h1"></h1><p data-i="lead"></p></div>
-  <div class="screen">
-    <div class="tv"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" id="scene"></svg><div id="view"></div></div>
-    <div class="looks"><div class="seg" id="style"></div><div class="seg" id="pos"></div></div>
-    <p class="note"><span id="link"></span> <span data-i="sample"></span></p>
-  </div>
-  <div class="desk">
-    <div id="score"></div>
-    <div class="clock"><output id="time"></output><button id="play" class="main"></button><button id="undo" data-i="undo"></button></div>
-    <div class="seg" id="period"></div>
-    <div class="line"><label><span data-i="settime"></span><input id="settime" inputmode="numeric" placeholder="23:40"></label><button id="dotime" data-i="set"></button>
-    <label><span data-i="added"></span><input id="added" type="number" min="0" max="30" data-b="added"></label>
-    <label><span data-i="half"></span><input id="half" type="number" min="1" max="60" data-b="half"></label></div>
-  </div>
+  <div class="screen"><div class="tv"><img src="stadium.webp" alt="" width="1920" height="1080"><video id="film" muted loop playsinline aria-hidden="true"></video><div id="cut"><img src="goal.webp" alt="" width="1600" height="900"></div><div id="view"></div></div></div>
 </section>
-<section class="out"><div><h2 data-i="outh"></h2><p data-i="outp"></p></div>
-  <div id="linkbox"><label><span data-i="outl"></span><span class="copy"><input id="url" readonly><button id="copy" class="main" data-i="copy"></button></span></label>
-  <label><span data-i="ctll"></span><span class="copy"><input id="ctl" type="password" readonly autocomplete="off"><button id="copy2" data-i="copy"></button></span></label></div>
-  <p id="demo" hidden data-i="demo"></p>
+<div class="dock"><div id="score"></div><div class="clock"><output id="time"></output><button id="play" class="main"></button><button id="undo" data-i="undo"></button></div></div>
+<p class="note"><b id="link"></b> <span data-i="bg"></span> <span data-i="sample"></span></p>
+<section class="looks"><h2 data-i="lookh"></h2><div class="seg" id="style"></div><div class="seg" id="pos"></div></section>
+<div class="bento">
+<section class="match"><h2 data-i="matchh"></h2>
+  <div class="seg" id="period"></div>
+  <div class="tl"><label><span data-i="settime"></span><input id="settime" inputmode="numeric" placeholder="23:40"></label><button id="dotime" data-i="set"></button>
+  <label><span data-i="added"></span><input id="added" type="number" min="0" max="30" data-b="added"></label>
+  <label><span data-i="half"></span><input id="half" type="number" min="1" max="60" data-b="half"></label></div>
 </section>
-<div class="work">
-<section><h2 data-i="evh"></h2>
+<section class="pk"><h2 data-i="penh"></h2><div id="pens"></div></section>
+<section class="events"><h2 data-i="evh"></h2>
   <form id="evform"><div class="seg" id="evtype"></div><div class="seg" id="evteam"></div>
   <label><span id="pl1"></span><input id="player" list="squad" maxlength="50" autocomplete="off"></label>
   <label id="othbox"><span data-i="out"></span><input id="other" list="squad" maxlength="50" autocomplete="off"></label>
   <datalist id="squad"></datalist><button class="main" data-i="show"></button></form>
   <h3 data-i="logh"></h3><div id="log"></div>
 </section>
-<section><h2 data-i="grh"></h2>
+<section class="gfx"><h2 data-i="grh"></h2>
   <div class="seg" id="full"></div>
   <label class="tog"><input type="checkbox" id="bug" data-b="bug"><span data-i="bug"></span></label>
   <label><span data-i="title"></span><input id="title" maxlength="80" data-b="title"></label>
@@ -45,13 +38,18 @@
   <div class="pair"><label><span data-i="tname"></span><input id="tname" maxlength="60" data-b="third.name"></label><label><span data-i="trole"></span><input id="trole" maxlength="80" data-b="third.title"></label></div>
   <label class="tog"><input type="checkbox" id="tickon" data-b="tick.on"><span data-i="tick"></span></label>
   <label><span data-i="ttext"></span><input id="ttext" maxlength="400" data-b="tick.text"></label>
-  <h3 data-i="penh"></h3><div id="pens"></div>
 </section>
 </div>
 <section class="teams"><h2 data-i="teamh"></h2><div id="teams"></div></section>
-<section class="how"><h2 data-i="howh"></h2><ol><li data-i="how1"></li><li data-i="how2"></li><li data-i="how3"></li></ol><p data-i="keys"></p></section>
+<section class="out"><div class="say"><h2 data-i="outh"></h2><p data-i="outp"></p>
+  <div id="linkbox"><label><span data-i="outl"></span><span class="copy"><input id="url" readonly><button id="copy" class="main" data-i="copy"></button></span></label>
+  <label><span data-i="ctll"></span><span class="copy"><input id="ctl" type="password" readonly autocomplete="off"><button id="copy2" data-i="copy"></button></span></label></div>
+  <p id="demo" hidden data-i="demo"></p>
+  <ol><li data-i="how1"></li><li data-i="how2"></li><li data-i="how3"></li></ol><p data-i="keys"></p></div>
+  <figure><canvas id="ball" width="560" height="560"></canvas><figcaption data-i="spin"></figcaption></figure>
+</section>
 </main>
-<footer><span data-i="foot"></span><button id="reset"></button></footer>
+<footer><div><p data-i="foot"></p><p data-i="made"></p></div><button id="reset"></button></footer>
 <div id="toast" role="status"></div>
-<script src="overlay.js"></script><script src="i18n.js"></script><script src="app.js"></script>
+<script src="anime.min.js"></script><script src="confetti.js"></script><script src="overlay.js"></script><script src="i18n.js"></script><script src="app.js"></script>
 </body></html>

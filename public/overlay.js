@@ -16,7 +16,7 @@ const Overlay = (() => {
   const TYPES = ['goal', 'yellow', 'red', 'sub'];
   const ev = e => ({ id: num(e?.id, 0, 1e15, 0), type: one(e?.type, TYPES), team: e?.team === 1 ? 1 : 0, player: str(e?.player, 50), other: str(e?.other, 50), min: str(e?.min, 8) });
   const clean = s => ({
-    rev: num(s?.rev, 0, 1e15, 0), lang: one(s?.lang, ['uz', 'ru', 'en']), style: one(s?.style, ['esp', 'eng', 'classic', 'block', 'line']), pos: one(s?.pos, ['left', 'center', 'right']),
+    rev: num(s?.rev, 0, 1e15, 0), lang: one(s?.lang, ['uz', 'ru', 'en']), style: one(s?.style, ['nova', 'esp', 'eng', 'classic', 'block', 'line']), pos: one(s?.pos, ['left', 'center', 'right']),
     title: str(s?.title, 80), teams: [team(s?.teams?.[0]), team(s?.teams?.[1])], period: one(s?.period, ['H1', 'HT', 'H2', 'E1', 'E2', 'PEN', 'FT']),
     half: num(s?.half, 1, 60, 45), added: num(s?.added, 0, 30, 0),
     clock: { on: !!s?.clock?.on, base: num(s?.clock?.base, 0, 2e7, 0), at: num(s?.clock?.at, 0, 1e14, 0) },
@@ -99,7 +99,9 @@ const Overlay = (() => {
         if (stage.dataset.s !== s.style) stage.dataset.s = s.style;
         for (const k in els) {
           if (o[k] === last[k]) continue;
-          if (o[k]) els[k].innerHTML = o[k];           // when hiding, the old content fades out
+          const was = k === 'bug' && [...els.bug.querySelectorAll('.sc b')].map(e => e.textContent);
+          if (o[k]) els[k].innerHTML = o[k];          // when hiding, the old content fades out
+          if (was && was.length) els.bug.querySelectorAll('.sc b').forEach((e, i) => e.classList.toggle('pop', e.textContent !== was[i]));
           els[k].classList.toggle('off', !o[k]);
           last[k] = o[k];
         }

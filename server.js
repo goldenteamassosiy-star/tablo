@@ -12,7 +12,7 @@ const viewers = new Map();            // id -> Set(response)
 let total = 0, open = 0;
 
 const PUB = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const files = {};
 for (const f of fs.readdirSync(PUB)) if (TYPES[path.extname(f)]) files['/' + f] = f;
 files['/'] = 'index.html';
@@ -20,7 +20,7 @@ files['/'] = 'index.html';
 const HEAD = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; object-src 'none'; base-uri 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'",
 };
 const idOf = key => createHash('sha256').update(key).digest('hex').slice(0, 24);
 const goodKey = k => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k);
@@ -82,9 +82,14 @@ const server = http.createServer((req, res) => {
   if (m && req.method === 'GET') return watch(req, res, m[1]);
   const f = /^\/o\/[0-9a-f]{24}$/.test(url) ? 'overlay.html' : Object.hasOwn(files, url) && files[url];
   if (!f || !/^(GET|HEAD)$/.test(req.method)) return json(res, 404, { error: 'not found' });
-  res.writeHead(200, { ...HEAD, 'Content-Type': TYPES[path.extname(f)] + '; charset=utf-8', 'Cache-Control': 'no-cache' });
+  const ext = path.extname(f), type = TYPES[ext], full = path.join(PUB, f), size = fs.statSync(full).size;
+  const h = { ...HEAD, 'Content-Type': type + (/^text/.test(type) ? '; charset=utf-8' : ''), 'Cache-Control': /^text/.test(type) ? 'no-cache' : 'public, max-age=86400', 'Accept-Ranges': 'bytes' };
+  let from = 0, to = size - 1, code = 200;
+  const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');          // Safari plays video only from ranges
+  if (r && +r[1] < size) { from = +r[1]; to = Math.min(to, r[2] ? +r[2] : to); if (to >= from) { code = 206; h['Content-Range'] = `bytes ${from}-${to}/${size}`; } else { from = 0; to = size - 1; } }
+  res.writeHead(code, { ...h, 'Content-Length': to - from + 1 });
   if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(path.join(PUB, f)).pipe(res);
+  fs.createReadStream(full, { start: from, end: to }).pipe(res);
 });
 if (require.main === module) server.listen(process.env.PORT || 3000, () => console.log('Tablo: http://localhost:' + server.address().port));
 module.exports = { server, idOf };
