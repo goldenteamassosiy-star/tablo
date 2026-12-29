@@ -68,8 +68,8 @@ const Overlay = (() => {
         <div class="pg dk" style="--d:4.4s">${word(nr ? '№ ' + nr : m.code, half, '|o,f')}${word(n.min || m.code, half, 'r|o,f')}</div>
         <div class="pg" style="--d:5.6s">${word(L, 310 * L.length / big, 'l|f', 108)}${word(R, 310 * R.length / big, 'll|f', 108)}</div></div>`;
     }
-    return `<div class="p-${s.pos}"><div class="ar ${n ? 'go' : ''}" style="--a:${a.color};--b:${b.color}"><div class="grow">${pt || c.extra || s.added ? `<div class="per">${esc(pt)}${c.extra ? '<em data-ex></em>' : ''}${s.added && playing(s) ? `<em>+${s.added}</em>` : ''}</div>` : ''}<div class="tab"><b data-ck></b></div>
-      <div class="sn"><b>${score(s, 0) - late(0)}</b></div><div class="sn r"><b>${score(s, 1) - late(1)}</b></div><div class="bar"><span>${esc(a.code)}</span><span>${esc(b.code)}</span></div><div class="ln"></div><div class="ln r"></div>${reds(0)}${reds(1)}${show}<div class="bl"><i></i></div>${pens}</div></div></div>`;
+    return `<div class="p-${s.pos}"><div class="ar ${n ? 'go' : ''} ${n && n.type === 'goal' ? 'gl' : ''}" style="--a:${a.color};--b:${b.color}"><div class="grow">${pt || c.extra || s.added ? `<div class="per">${esc(pt)}${c.extra ? '<em data-ex></em>' : ''}${s.added && playing(s) ? `<em>+${s.added}</em>` : ''}</div>` : ''}${n && n.type === 'goal' ? '<div class="tab"><b data-ck></b></div>' : ''}
+      <div class="sn"><b>${score(s, 0) - late(0)}</b></div><div class="sn r"><b>${score(s, 1) - late(1)}</b></div><div class="bar"><span>${esc(a.code)}</span><span>${esc(b.code)}</span></div><div class="ln"></div><div class="ln r"></div>${reds(0)}${reds(1)}${show}<div class="ct"><b data-ck></b></div>${n && n.type === 'goal' ? '<div class="bl"><i></i></div>' : ''}${pens}</div></div></div>`;
   }
 
   function layers(s, now) {
@@ -131,7 +131,7 @@ const Overlay = (() => {
           els[k].classList.toggle('off', !o[k]);
           last[k] = o[k];
         }
-        const set = (q, v) => { const e = els.bug.querySelector(q); if (e && e.textContent !== v) e.textContent = v; };
+        const set = (q, v) => { for (const e of els.bug.querySelectorAll(q)) if (e.textContent !== v) e.textContent = v; };
         set('[data-ck]', c.main); if (c.extra) set('[data-ex]', c.extra);
       },
     };
