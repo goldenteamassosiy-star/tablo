@@ -29,6 +29,7 @@ Doimiy ishlaydigan Node.js yoki Docker hosting kerak (Render, Railway, VPS). Sta
 | [anime.js](https://animejs.com) (harakatlar) | MIT |
 | [canvas-confetti](https://github.com/catdad/canvas-confetti) | ISC |
 | [Geologica](https://github.com/monokromskriftforlag/geologisk) shrifti | OFL 1.1 |
+| [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) shrifti | OFL 1.1 |
 | [MakeHuman](https://github.com/makehumancommunity/makehuman) odam modeli | CC0 |
 | [Blender](https://www.blender.org) (stadion, gol va to'p renderlari) | GPL, renderlar erkin |
 

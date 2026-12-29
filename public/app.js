@@ -15,7 +15,7 @@
   const squadA = '1 Aziz Rahimov\n2 Jasur Tosh\n4 Bekzod Olimov\n5 Sardor Nazar\n3 Ulug‘bek Qodir\n6 Davron Salim\n8 Otabek Yusuf\n10 Sherzod Karim\n7 Nodir Hamid\n11 Farrux Aliyev\n9 Temur Sobir';
   const squadB = '1 Rustam Bekov\n2 Anvar Zokir\n4 Ilhom Murod\n5 Shohruh Latif\n3 Kamol Rasul\n6 Bobur Ergash\n8 Jahongir Umar\n10 Doniyor Vali\n7 Sanjar Oybek\n11 Murod Hakim\n9 Eldor Sattor';
   const fresh = () => O.clean({
-    lang: ui, title: 'Do‘stlik kubogi', third: { name: 'Sherzod Karim', title: 'Lochin sardori' }, tick: { text: 'Keyingi o‘yin: Bo‘ron va Yulduz, yakshanba 18:00' },
+    lang: ui, pos: 'center', title: 'Do‘stlik kubogi', third: { name: 'Sherzod Karim', title: 'Lochin sardori' }, tick: { text: 'Keyingi o‘yin: Bo‘ron va Yulduz, yakshanba 18:00' },
     teams: [{ name: 'Lochin', code: 'LOC', color: '#c8102e', squad: squadA }, { name: 'Sharq', code: 'SHQ', color: '#174ea6', squad: squadB }],
   });
   let ui = load('tablo-lang'); if (!I18N[ui]) ui = 'uz';
@@ -128,7 +128,7 @@
     seg($('evtype'), ['goal', 'yellow', 'red', 'sub'].map(p => [p, t(p)]), type);
     seg($('evteam'), S.teams.map((m, i) => [String(i), m.name || m.code || String(i + 1)]), side);
     seg($('full'), [['', t('none')], ['board', t('board')], ...S.teams.map((m, i) => ['line' + i, `${t('line')}: ${m.code}`])], S.full);
-    seg($('style'), ['nova', 'esp', 'eng', 'classic', 'block', 'line'].map(p => [p, t('s_' + p)]), S.style);
+    seg($('style'), ['arena', 'nova', 'esp', 'eng', 'classic', 'block', 'line'].map(p => [p, t('s_' + p)]), S.style);
     seg($('pos'), ['left', 'center', 'right'].map(p => [p, t(p)]), S.pos);
     $('pl1').textContent = t(type === 'sub' ? 'in' : 'player'); $('othbox').hidden = type !== 'sub';
     $('squad').innerHTML = S.teams[side].squad.split('\n').filter(x => x.trim()).map(x => `<option value="${esc(x.trim())}">`).join('');
@@ -141,9 +141,14 @@
     for (const el of log.querySelectorAll('[data-ev]')) put(el, S.log.find(e => e.id === +el.dataset.ev).player);
     tick();
   }
-  const view = O.mount($('view'));
+  const view = O.mount($('view')); let trial = null;
+  // plays the goal graphic in the preview only; nothing is saved or sent
+  function rehearse() {
+    const s = JSON.parse(JSON.stringify(S)), e = { id: 1, type: 'goal', team: side, player: S.teams[side].squad.split('\n')[7] || '', other: '', min: O.minute(S, now()) };
+    s.full = ''; s.log.push(e); s.banner = { ...e, at: now() }; trial = { s: O.clean(s), end: Date.now() + 8000 }; celebrate(side); $('view').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  }
   function tick() {
-    view.draw(S, now()); const c = O.clock(S, now()), v = c.main + (c.extra ? ' ' + c.extra : '');
+    view.draw(trial && Date.now() < trial.end ? trial.s : S, now()); const c = O.clock(S, now()), v = c.main + (c.extra ? ' ' + c.extra : '');
     if ($('time').textContent !== v) $('time').textContent = v;
   }
 
@@ -187,6 +192,7 @@
     else if (d.nologo) change(s => { s.teams[d.nologo].logo = ''; });
     else if (b.id === 'play') play();
     else if (b.id === 'undo') undo();
+    else if (b.id === 'try') rehearse();
     else if (b.id === 'copy') copy('url');
     else if (b.id === 'copy2') copy('ctl');
     else if (b.id === 'dotime') {
